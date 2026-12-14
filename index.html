@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPDS業務アシスト</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap');
+  :root {
+    --navy:#1a2f5e; --blue:#1e6bb8; --light-blue:#e8f2fb; --gold:#c8a832;
+    --green:#2a7a4b; --light-green:#e8f5ee; --orange:#d45a00; --light-orange:#fff3e8;
+    --red:#c0392b; --light-red:#fdecea; --gray:#f4f6f8; --border:#d0dae8;
+    --text:#1a2030; --muted:#6b7a90;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'BIZ UDPGothic','Noto Sans JP',sans-serif; background:#eef2f8; color:var(--text); min-height:100vh; font-size:14px; }
+
+  header { background:var(--navy); color:#fff; padding:10px 20px; display:flex; align-items:center; gap:12px; box-shadow:0 2px 8px rgba(0,0,0,.3); }
+  header .logo { font-size:11px; opacity:.7; line-height:1.3; }
+  header h1 { font-size:16px; font-weight:700; letter-spacing:.05em; }
+  header .hint { margin-left:auto; background:rgba(255,255,255,.15); border-radius:20px; padding:4px 12px; font-size:11px; }
+
+  .tabs { display:flex; background:var(--navy); padding:0 16px; gap:4px; border-top:1px solid rgba(255,255,255,.1); overflow-x:auto; position:sticky; top:0; z-index:100; }
+  .tab-btn { padding:10px 18px; border:none; background:transparent; color:rgba(255,255,255,.6); font-family:inherit; font-size:13px; font-weight:700; cursor:pointer; border-bottom:3px solid transparent; white-space:nowrap; }
+  .tab-btn:hover { color:#fff; }
+  .tab-btn.active { color:#fff; border-bottom-color:var(--gold); background:rgba(255,255,255,.05); }
+
+  .content { display:none; padding:16px; max-width:980px; }
+  .content.active { display:block; }
+  .section-title { font-size:12px; font-weight:700; letter-spacing:.15em; color:var(--muted); padding:16px 0 8px; border-bottom:1px solid var(--border); margin-bottom:12px; }
+
+  /* 宛先バー */
+  .reply-bar { background:#fff; border-radius:10px; padding:12px 14px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); display:grid; grid-template-columns:2fr 1.2fr 2fr; gap:10px; }
+  .reply-bar label, .field label { display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:3px; }
+  input[type=text], input[type=email], input[type=date], input[type=number], select, textarea {
+    width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:6px; font-family:inherit; font-size:13px; color:var(--text); background:#fff;
+  }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--blue); box-shadow:0 0 0 2px rgba(30,107,184,.15); }
+  textarea { resize:vertical; min-height:70px; line-height:1.6; }
+
+  .toolbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  .toolbar input[type=text] { max-width:300px; }
+  .chip { border:1px solid var(--border); background:#fff; border-radius:16px; padding:5px 12px; font-size:12px; font-family:inherit; cursor:pointer; color:var(--text); }
+  .chip.active { background:var(--navy); color:#fff; border-color:var(--navy); }
+
+  /* QAカード */
+  .qa-card { background:#fff; border-radius:10px; margin-bottom:10px; box-shadow:0 1px 4px rgba(0,0,0,.08); overflow:hidden; border-left:4px solid var(--blue); }
+  .qa-card.orange { border-left-color:var(--orange); } .qa-card.green { border-left-color:var(--green); } .qa-card.red { border-left-color:var(--red); }
+  .qa-q { padding:12px 16px; cursor:pointer; display:flex; align-items:center; gap:10px; user-select:none; }
+  .qa-q:hover { background:var(--gray); }
+  .qa-badge { background:var(--blue); color:#fff; font-size:10px; font-weight:700; padding:2px 7px; border-radius:4px; flex-shrink:0; white-space:nowrap; }
+  .qa-card.orange .qa-badge { background:var(--orange); } .qa-card.green .qa-badge { background:var(--green); } .qa-card.red .qa-badge { background:var(--red); }
+  .qa-q-text { font-size:14px; font-weight:700; flex:1; line-height:1.4; }
+  .qa-arrow { font-size:12px; color:var(--muted); transition:transform .2s; }
+  .qa-card.open .qa-arrow { transform:rotate(90deg); }
+  .qa-a { display:none; padding:0 16px 16px; border-top:1px solid var(--border); }
+  .qa-card.open .qa-a { display:block; }
+
+  .script-label { font-size:11px; font-weight:700; color:var(--blue); letter-spacing:.08em; margin:12px 0 4px; }
+  .script-block { background:#f0f6ff; border-left:3px solid var(--blue); border-radius:0 8px 8px 0; padding:12px 14px; font-size:14px; line-height:1.8; color:#1a2a50; }
+  .script-block.green-bg { background:var(--light-green); border-left-color:var(--green); }
+  .script-block.orange-bg { background:var(--light-orange); border-left-color:var(--orange); }
+  .script-block.red-bg { background:var(--light-red); border-left-color:var(--red); }
+  .script-block table { border-collapse:collapse; margin:6px 0; font-size:13px; }
+  .script-block td, .script-block th { border:1px solid var(--border); padding:4px 10px; background:#fff; }
+  .note { background:#fffbe8; border:1px solid #e8d060; border-radius:6px; padding:8px 12px; font-size:12px; color:#6a5000; margin-top:8px; line-height:1.6; }
+  .note::before { content:"📌 "; }
+  .mail-preview { background:#f9fbff; border:1px solid var(--border); border-radius:6px; padding:10px 12px; font-size:13px; line-height:1.8; white-space:pre-wrap; max-height:260px; overflow-y:auto; }
+  .mail-subject { font-size:12px; font-weight:700; color:var(--navy); margin-bottom:6px; }
+  .btn-row { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .btn { border:none; border-radius:6px; padding:7px 14px; font-size:12px; font-weight:700; font-family:inherit; cursor:pointer; background:var(--blue); color:#fff; }
+  .btn:hover { opacity:.88; }
+  .btn.sub { background:#fff; color:var(--navy); border:1px solid var(--border); }
+  .btn.green { background:var(--green); } .btn.red { background:var(--red); } .btn.navy { background:var(--navy); }
+
+  .info-box, .card { background:#fff; border-radius:10px; padding:16px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+  .info-box h3, .card h3 { font-size:13px; font-weight:700; color:var(--navy); margin-bottom:10px; padding-bottom:6px; border-bottom:2px solid var(--light-blue); }
+  .info-box ul { padding-left:18px; font-size:13px; line-height:2; }
+  .urgent-box { background:linear-gradient(135deg,#fff5f5,#ffe8e8); border:2px solid var(--red); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  .urgent-box h3 { font-size:14px; color:var(--red); margin-bottom:8px; }
+  .guide-box { background:#fff; border-radius:10px; padding:16px; margin-bottom:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); border:2px solid var(--border); }
+  .guide-box h3 { font-size:14px; font-weight:700; margin-bottom:12px; }
+  .info-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:12px; }
+  .info-cell { background:#fff; border-radius:8px; padding:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); text-align:center; }
+  .info-cell .label { font-size:11px; color:var(--muted); margin-bottom:4px; }
+  .info-cell .value { font-size:20px; font-weight:900; color:var(--navy); }
+  .info-cell .unit { font-size:11px; color:var(--muted); }
+
+  /* 対応記録 */
+  .form-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .form-grid .span2 { grid-column:span 2; } .form-grid .span4 { grid-column:1 / -1; }
+  table.log { width:100%; border-collapse:collapse; font-size:12px; background:#fff; }
+  table.log th { background:var(--navy); color:#fff; padding:7px 8px; text-align:left; font-weight:700; white-space:nowrap; }
+  table.log td { border-bottom:1px solid var(--border); padding:7px 8px; vertical-align:top; line-height:1.5; }
+  table.log tr:hover td { background:var(--gray); }
+  .status { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:700; white-space:nowrap; cursor:pointer; }
+  .st-done { background:var(--light-green); color:var(--green); }
+  .st-wait { background:var(--light-orange); color:var(--orange); }
+  .st-check { background:var(--light-red); color:var(--red); }
+  .empty { text-align:center; color:var(--muted); padding:24px; font-size:13px; }
+
+  /* 年間手続き */
+  .check-group h4 { font-size:13px; color:var(--navy); margin:14px 0 6px; }
+  .check-item { display:flex; gap:10px; align-items:flex-start; padding:7px 10px; border-radius:6px; font-size:13px; line-height:1.6; }
+  .check-item:hover { background:var(--gray); }
+  .check-item input { margin-top:4px; width:16px; height:16px; flex-shrink:0; }
+  .check-item.done span { color:var(--muted); text-decoration:line-through; }
+  .check-item small { display:block; color:var(--muted); font-size:11px; text-decoration:none; }
+  .progress { height:8px; background:var(--gray); border-radius:4px; overflow:hidden; margin:6px 0 4px; }
+  .progress div { height:100%; background:var(--green); transition:width .3s; }
+  .calc-row { display:grid; grid-template-columns:2fr 1fr 1fr; gap:10px; align-items:end; margin-bottom:10px; }
+  .calc-total { font-size:26px; font-weight:900; color:var(--navy); }
+  table.rule { width:100%; border-collapse:collapse; font-size:13px; }
+  table.rule th, table.rule td { border:1px solid var(--border); padding:8px 10px; text-align:left; vertical-align:top; line-height:1.6; }
+  table.rule th { background:var(--light-blue); color:var(--navy); white-space:nowrap; }
+
+  .toast { position:fixed; bottom:24px; right:24px; background:var(--navy); color:#fff; padding:10px 18px; border-radius:8px; font-size:13px; font-weight:700; box-shadow:0 4px 16px rgba(0,0,0,.25); opacity:0; transform:translateY(8px); transition:all .3s; pointer-events:none; z-index:1000; }
+  .toast.show { opacity:1; transform:none; }
+
+  @media (max-width:700px) {
+    .reply-bar, .form-grid, .info-grid, .calc-row { grid-template-columns:1fr; }
+    .form-grid .span2, .form-grid .span4 { grid-column:auto; }
+  }
+  @media print { .tabs, header .hint, .btn, .btn-row, .toolbar { display:none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">一般財団法人 地域開発研究所　推進部推進課</div>
+    <h1>📋 CPDS業務アシスト</h1>
+  </div>
+  <div class="hint">電話・メールの問合せ対応／記録／年間手続き</div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" data-tab="faq">📞 問合せ対応</button>
+  <button class="tab-btn" data-tab="log">📝 対応記録</button>
+  <button class="tab-btn" data-tab="rule">📌 運用ルール</button>
+  <button class="tab-btn" data-tab="nenkan">🗓️ 年間手続き</button>
+  <button class="tab-btn" data-tab="joseikin">💴 助成金</button>
+  <button class="tab-btn" data-tab="annai">🗺️ 案内先</button>
+</div>
+
+<!-- ========== 問合せ対応 ========== -->
+<div id="tab-faq" class="content active">
+  <div class="reply-bar">
+    <div><label>📮 返信先メールアドレス</label><input type="email" id="to-email" placeholder="example@example.com"></div>
+    <div><label>お名前（様は不要）</label><input type="text" id="to-name" placeholder="例：山田 太郎"></div>
+    <div><label>講習会名・会場</label><input type="text" id="to-course" placeholder="例：1級土木第一次検定受検講習会【東京(1)】"></div>
+  </div>
+  <div class="toolbar">
+    <input type="text" id="faq-search" placeholder="🔍 キーワードで探す（例：マイページ、遅刻、Web）">
+    <div id="faq-cats" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+  </div>
+  <div id="faq-list"></div>
+  <div class="note">新しいQ&Aは、このファイルの &lt;script&gt; 内にある <b>FAQ</b> の一覧に追記すると増やせます（電話スクリプトとメール文を1か所で管理）。</div>
+</div>
+
+<!-- ========== 対応記録 ========== -->
+<div id="tab-log" class="content">
+  <p class="section-title">問合せを記録する</p>
+  <div class="card">
+    <div class="form-grid">
+      <div class="field"><label>受付日</label><input type="date" id="lg-date"></div>
+      <div class="field"><label>経路</label><select id="lg-route"><option>電話</option><option>問合せBOX</option><option>メール</option><option>FAX</option><option>その他</option></select></div>
+      <div class="field"><label>区分</label><select id="lg-cat"></select></div>
+      <div class="field"><label>状態</label><select id="lg-status"><option>完了</option><option>折返し待ち</option><option>担当確認中</option></select></div>
+      <div class="field"><label>お名前</label><input type="text" id="lg-name"></div>
+      <div class="field"><label>連絡先（電話・メール）</label><input type="text" id="lg-contact"></div>
+      <div class="field span2"><label>講習会名・会場・受講日</label><input type="text" id="lg-course"></div>
+      <div class="field span2"><label>問合せ内容</label><textarea id="lg-q"></textarea></div>
+      <div class="field span2"><label>対応内容</label><textarea id="lg-a"></textarea></div>
+      <div class="field"><label>対応者</label><input type="text" id="lg-staff"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn navy" id="lg-save">✅ 記録する</button>
+      <button class="btn sub" id="lg-clear">クリア</button>
+    </div>
+  </div>
+
+  <p class="section-title">記録一覧</p>
+  <div class="toolbar">
+    <select id="lg-filter" style="max-width:180px;"><option value="">すべての状態</option><option>完了</option><option>折返し待ち</option><option>担当確認中</option></select>
+    <input type="text" id="lg-search" placeholder="🔍 名前・内容で絞り込み">
+    <button class="btn green" id="lg-csv">⬇ CSVで保存</button>
+    <span id="lg-count" style="font-size:12px; color:var(--muted);"></span>
+  </div>
+  <div style="overflow-x:auto;"><table class="log" id="lg-table"></table></div>
+  <div class="note">記録はこのPCのブラウザ内に保存されます（ほかのPCとは共有されません）。月末などにCSVで保存して共有フォルダへ置いてください。状態のラベルをクリックすると切り替わります。</div>
+</div>
+
+<!-- ========== 運用ルール ========== -->
+<div id="tab-rule" class="content">
+  <p class="section-title">当研究所のCPDS運用（内部向け）</p>
+  <div class="card">
+    <table class="rule">
+      <tr><th>CPDS認定講習</th><td><b>土木受検講習会の会場コースのみ</b>（1会場＝1プログラムとしてJCMへ申請）。建築・管工事・電気工事・電気通信工事、Web講習会は認定講習ではない。</td></tr>
+      <tr><th>受講証明書（土木会場）</th><td>全日程出席者のみ。当研究所で出欠登録が完了した後、受講者マイページからダウンロード。ユニット登録は受講者本人がJCMで行う（代行申請はしない）。</td></tr>
+      <tr><th>部分出席（遅刻・早退・欠席日あり）</th><td><b>2026年度：</b>様式にユニット数を記載して提出があれば認めている。<br><b>2027年度〜：</b>部分受講は一切認めない（受講証明書にユニット数を記載し、全日出席者のみ発行）。<br><span style="color:var(--muted);">※JCMのルールでは遅刻・早退は「別申請」として扱える。全日出席に限るのは当研究所の運用。</span></td></tr>
+      <tr><th>Web講習会</th><td>CPDS認定講習として申請しない（恒久方針・2026年10月26日会議）。JCMは申請時間と実施時間の一致を厳密に求めるが、撮影・編集後に時間が前後するため事前に確定できない。受講者には「認定外」の学習として個人で申請できる場合がある、と案内する。<br><b>「対象外＝一切申請できない」とは言わない。</b></td></tr>
+      <tr><th>土木以外の種目</th><td>認定講習ではない。受講者がJCMの「様式1」（主催者が認印を押す受講証明書）を記入して郵送 → 当研究所で出欠と照合して証明・返送（約2週間）。</td></tr>
+      <tr><th>受講者の申請期限</th><td>学習履歴の申請は受講日から1年以内（複数日の講習は最終日から1年以内）。</td></tr>
+      <tr><th>変更が出たとき</th><td>日程・時間割・会場・ユニット数などが変わったら、直ちにJCMへ連絡・相談し、受講者マイページとHPで案内する（名古屋会場の時間切り上げでユニット変更となった先例あり）。</td></tr>
+      <tr><th>派遣者の発言要領</th><td>①土木の会場コースはCPDS認定講習であること　②全日出席者のみ、当研究所での出欠登録完了後に受講者マイページからCPDS受講証明書をダウンロードできること　の2点を必ず伝える。</td></tr>
+      <tr><th>問合せの一次受け</th><td>土木チーム（推進部推進課）。不在時は相互にフォローする。</td></tr>
+    </table>
+  </div>
+  <div class="info-box">
+    <h3>📖 CPDSの基本（ざっくり把握用）</h3>
+    <ul>
+      <li>施工管理技術者の「継続学習」を記録・証明する制度。運営は（一社）全国土木施工管理技士会連合会（JCM）</li>
+      <li>原則、受講時間1時間＝1ユニット。昼食・30分以上の休憩・挨拶やガイダンスは含めない</li>
+      <li>技士会の会員でなくても、個人・会社とも加入できる（会員は料金が安い）</li>
+      <li>認定講習の受講証明書（プログラム番号入り）で申請すると「優先審査」になる</li>
+      <li>受講証明書は1人1枚・印字。連名や手書きは不可。交付日だけでは受講日と認められない</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ========== 年間手続き ========== -->
+<div id="tab-nenkan" class="content">
+  <p class="section-title">JCMへの登録・更新（年1回）</p>
+  <div class="card">
+    <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+      <label style="font-size:12px; font-weight:700; color:var(--muted);">対象年度</label>
+      <select id="ck-year" style="max-width:220px;"></select>
+      <span id="ck-rate" style="font-size:12px; color:var(--muted);"></span>
+      <button class="btn sub" id="ck-reset" style="margin-left:auto;">この年度のチェックを外す</button>
+    </div>
+    <div class="progress"><div id="ck-bar" style="width:0"></div></div>
+    <div id="ck-list" class="check-group"></div>
+  </div>
+
+  <p class="section-title">JCMへ支払う料金の試算</p>
+  <div class="card">
+    <div class="calc-row">
+      <div class="field"><label>料金区分（ガイドライン49ページ Ⅱ-1、税込）</label>
+        <select id="fee-unit">
+          <option value="4730">一般｜受講証明書発行　4,730円／件</option>
+          <option value="9460">一般｜2〜5日間をまとめて申請　9,460円／件</option>
+          <option value="2200">公益法人｜受講証明書発行　2,200円／件</option>
+        </select></div>
+      <div class="field"><label>申請件数（会場数）</label><input type="number" id="fee-count" value="28" min="0"></div>
+      <div class="field"><label><input type="checkbox" id="fee-renew"> ID更新の年（＋5,720円）</label></div>
+    </div>
+    <div style="font-size:12px; color:var(--muted);">一括送金で入金する合計</div>
+    <div class="calc-total" id="fee-total"></div>
+    <div class="note">学習プログラム登録料＝ガイドラインの「講習会実施機関ID 学習プログラムの申請 ― 受講証明書発行（34ページ①）」。令和8年度は4,400円×28件＝123,200円（2026年4月1日申請分から改定）。複数日の会場をまとめ申請扱いにするかはJCMに要確認。一括送金の残高上限は20万円なので、超える場合は2日以上に分けて入金する。</div>
+  </div>
+</div>
+
+<!-- ========== 助成金（既存の内容を引き継ぎ） ========== -->
+<div id="tab-joseikin" class="content">
+  <p class="section-title">人材開発支援助成金 — よくある質問</p>
+  <div style="background:linear-gradient(135deg,#fff8e1,#fff3cd); border:2px solid #f0a500; border-radius:10px; padding:12px 16px; margin-bottom:14px; display:flex; gap:10px;">
+    <span style="font-size:20px;">⚠️</span>
+    <div>
+      <div style="font-size:12px; font-weight:700; color:#7a4f00; margin-bottom:4px;">必ず伝えること</div>
+      <div style="font-size:13px; color:#5a3800; line-height:1.7;">助成金が<strong>実際に支給されるかどうかは、都道府県労働局の審査・判断</strong>によります。当研究所では制度の概要をご案内できますが、支給の可否についてお約束することはできません。必ず労働局にご確認ください。</div>
+    </div>
+  </div>
+  <div class="info-grid">
+    <div class="info-cell"><div class="label">助成額の上限（1人あたり）</div><div class="value">10〜15万円</div><div class="unit">1訓練コースあたり</div></div>
+    <div class="info-cell"><div class="label">経費等助成率</div><div class="value">30〜45%</div><div class="unit">中小企業は45%</div></div>
+  </div>
+  <div class="qa-card"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">そもそも助成金って何ですか？うちは使えますか？</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト</div><div class="script-block">「人材開発支援助成金」は、国（厚生労働省）が設けている制度で、従業員の研修費用の一部を会社に補助してくれる制度です。<br><br>当研究所の受検講習会は10時間以上のものが対象になりますので、受講料と指定図書代の30〜45%が戻ってくる可能性があります。<br><br>ただし、事前に「訓練実施計画届」を都道府県の労働局へ提出することが必要です。申請のお手続きは労働局の方でご案内いただけます。</div><div class="note">雇用保険適用事業所であることが大前提。詳細な審査は労働局にご確認いただく。</div></div></div>
+  <div class="qa-card orange"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">いくらもらえますか？</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト</div><div class="script-block orange-bg">1訓練コースにつき、お一人あたり10万円〜15万円が上限となっております。<br><br>経費の30〜45%が助成の対象で、建設業の中小企業様（資本金3億円以下または従業員300人以下）は45%が適用されます。<br><br>当研究所の講習会の場合は、受講料と講習会指定の図書代が対象となります。<br><br><strong>ただし、実際に支給されるかどうかは都道府県労働局の審査によりますので、当研究所では支給をお約束することはできません。詳細は労働局へご確認ください。</strong></div></div></div>
+  <div class="qa-card"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">どんな研修が対象になりますか？講習会は対象？</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト</div><div class="script-block">当研究所の受検講習会は「事業外訓練」に該当し、10時間以上のコースが対象となります。<br><br>ただし、Web講習会（オンライン）は残念ながら対象外となっております。会場での集合講習会が対象です。<br><br>eラーニング・通信制は、事業外訓練として実施する場合のみ対象となります。</div><div class="note">Web講習会の扱いは、HPの「助成金については各自治体にご確認ください」との表記と食い違いがあるため要確認（元のチートシートの記載をそのまま引き継いでいます）。</div></div></div>
+  <div class="qa-card orange"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">どうやって申請すればいいですか？手続きを教えて</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト（手順案内）</div><div class="script-block orange-bg">手続きは4つのステップになります。<br><br>まず①「訓練開始の1ヶ月前まで」に、人材開発支援助成金の「訓練実施計画届」を都道府県の労働局へ提出してください。その際、当研究所の「訓練カリキュラム」や「受講案内」も一緒に添付していただきます。<br><br>次に②実際に職業訓練（受検講習会への参加）を行います。<br><br>その後③訓練終了から2ヶ月以内に「支給申請書」に必要書類を添えて労働局へ提出します。<br><br>最後に④審査を経て、口座振込で助成金を受け取ります。</div><div class="note">提出書類（計画届）は当研究所の「受講案内」「カリキュラム」を添付するよう伝える。</div></div></div>
+  <div class="qa-card"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">うちの会社が対象になるか確認したい（要件は？）</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト</div><div class="script-block">主な要件として、雇用保険に加入されている事業所であること、事業内職業能力開発計画を作成して従業員に周知していること、職業能力開発推進者を選任していることなどが必要です。<br><br>詳細な要件の確認や、御社が対象になるかどうかは、都道府県の労働局へお問い合わせいただくのが確実です。窓口で直接ご相談いただけます。</div><div class="note">詳しい要件審査は当研究所では対応不可。労働局へ案内する。</div></div></div>
+  <div class="qa-card red"><div class="qa-q"><span class="qa-badge">Q</span><span class="qa-q-text">証明書類を研究所から出してもらえますか？</span><span class="qa-arrow">▶</span></div>
+    <div class="qa-a"><div class="script-label">📢 トークスクリプト</div><div class="script-block red-bg">支給申請書類につきましては、都道府県の労働局の所定用紙に必要事項をご記入の上、当研究所宛にお送りください。<br><br>当研究所では、受検講習会の「全日程出席」をもって修了とし、必要な証明をさせていただきます。<br><br>なお、申請書の様式については、ご担当の都道府県労働局へご確認ください。</div></div></div>
+  <div class="urgent-box">
+    <h3>⚠️ 深い質問・制度詳細は → 労働局へ案内</h3>
+    <div class="script-block red-bg">「詳しい制度の内容や、申請書類のご準備については、都道府県の労働局がご相談窓口となっております。インターネットで『○○県 労働局 人材開発支援助成金』と検索していただくと、お近くの窓口が見つかります。」</div>
+    <div class="note">厚労省HP：「人材開発支援助成金（人材育成支援コース）のご案内」も案内可</div>
+  </div>
+</div>
+
+<!-- ========== 案内先 ========== -->
+<div id="tab-annai" class="content">
+  <p class="section-title">わからない・深い質問 → 外部窓口へ案内</p>
+  <div class="guide-box">
+    <h3>🔧 CPDSについて → 全国土木施工管理技士会連合会（JCM）</h3>
+    <div class="script-block green-bg">「CPDSの制度全般や加入のお手続き、学習履歴の申請については、一般社団法人 全国土木施工管理技士会連合会がご案内しております。インターネットで『全国土木施工管理技士会連合会』または『CPDS』と検索していただくと、公式ホームページでご確認いただけます。」</div>
+    <div class="note">JCMホームページ：https://www.ejcm.or.jp/ ／ CPDSの説明：https://www.ejcm.or.jp/about-cpds/ ／ 様式1もここからダウンロードできる（ログイン不要）</div>
+  </div>
+  <div class="guide-box">
+    <h3>🏛️ 助成金について → 都道府県 労働局</h3>
+    <div class="script-block orange-bg">「詳しい申請方法や、御社が対象になるかどうかは、都道府県の労働局がご相談窓口となっております。インターネットで『○○（都道府県名）労働局 人材開発支援助成金』と検索していただくと、担当窓口のページが見つかります。」</div>
+    <div class="note">ハローワーク経由で手続きも可能（労働局長が指定する場合）</div>
+  </div>
+  <div class="urgent-box">
+    <h3>⚠️ その場で答えられない・保留にする場合</h3>
+    <div class="script-block red-bg">「大変申し訳ございません、詳細については担当者に確認の上、改めてご連絡させていただいてもよろしいでしょうか？お電話番号とご都合のよいお時間をお聞かせいただければ、折り返しご連絡いたします。」</div>
+    <div class="note">折り返しにしたら「対応記録」タブで状態を「折返し待ち」にして残す。</div>
+  </div>
+  <p class="section-title">当研究所で答えられる範囲 / 案内する範囲（CPDS）</p>
+  <div class="info-grid">
+    <div class="info-cell" style="border-left:4px solid var(--green); text-align:left; padding:14px;">
+      <div class="label" style="color:var(--green); font-weight:700;">✅ 当研究所で答えられる</div>
+      <ul style="padding-left:16px; font-size:12px; line-height:2;">
+        <li>CPDS認定講習かどうか（土木会場のみ）</li><li>受講証明書の受け取り方・ユニット数</li><li>全日出席の条件・部分出席の扱い</li><li>様式1の送り方（土木以外）</li><li>学習履歴の申請期限（1年以内）</li>
+      </ul>
+    </div>
+    <div class="info-cell" style="border-left:4px solid var(--red); text-align:left; padding:14px;">
+      <div class="label" style="color:var(--red); font-weight:700;">❌ JCMへ案内する</div>
+      <ul style="padding-left:16px; font-size:12px; line-height:2;">
+        <li>CPDSへの加入方法・料金</li><li>JCMサイトでの申請操作</li><li>審査の結果・審査期間</li><li>認定外申請が通るかどうか</li><li>制度の変更・最新情報</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =====================================================================
+//  FAQ ― Q&Aはここに追記する
+//  cat: 区分 / color: blue|green|orange|red / tel: 電話スクリプト(HTML可)
+//  note: 内部メモ / subject・mail: メール件名と本文（{name}=宛名, {course}=講習会名）
+// =====================================================================
+const SIGN = `――――――――――――――――――――
+一般財団法人 地域開発研究所　推進部推進課
+TEL：03-3235-3601
+E-mail：e-shop@chiiki-net.com
+https://www.ias.or.jp
+――――――――――――――――――――`;
+const OPEN = `{name}このたびはお問い合わせいただき、ありがとうございます。
+一般財団法人地域開発研究所 推進部推進課でございます。`;
+const CLOSE = `ご不明な点がございましたら、お気軽にお問い合わせください。
+今後とも当研究所をよろしくお願いいたします。
+
+${SIGN}`;
+
+const FAQ = [
+{
+  id:'about', cat:'基本', color:'green',
+  q:'CPDSって何ですか？研究所の講習会は対象ですか？',
+  tel:`CPDSとは「継続学習制度」のことで、施工管理技術者の方が講習会などで学習した記録を登録し、一般社団法人 全国土木施工管理技士会連合会が証明する制度です。<br><br>
+当研究所の講習会のうち、<b>土木受検講習会の会場コース</b>が、連合会の認定を受けた「CPDS認定講習」です。全日程にご出席いただいた方は、学習の記録（ユニット）として登録していただけます。<br><br>
+建築・管工事・電気工事・電気通信工事の講習会と、Web講習会は認定講習ではございませんが、ご自身で連合会へ申請いただける場合がございます。`,
+  note:'「Web講習会はCPDS対象外」と言い切らない（認定外として個人申請できる場合がある）。',
+  subject:'【地域開発研究所】CPDS（継続学習制度）についてのご案内',
+  mail:`${OPEN}
+
+CPDS（継続学習制度）についてご案内いたします。
+
+■CPDSとは
+施工管理技術者の方が講習会などで学習した記録（ユニット）を登録し、一般社団法人 全国土木施工管理技士会連合会（JCM）が証明する制度です。
+
+■当研究所の講習会の扱い
+・土木受検講習会（会場コース）……JCMの認定を受けた「CPDS認定講習」です。
+　全日程にご出席いただいた方は、受講者マイページからCPDS受講証明書をダウンロードいただけます。
+・建築・管工事・電気工事・電気通信工事の講習会、Web講習会……認定講習ではございませんが、JCMの審査によりご自身で学習履歴を申請いただける場合がございます。
+
+制度の詳細は、JCMのホームページをご覧ください。
+https://www.ejcm.or.jp/
+
+${CLOSE}`
+},
+{
+  id:'doboku', cat:'土木会場', color:'green',
+  q:'【土木・会場】講習会に出たら、CPDSはどうやって登録するの？',
+  tel:`講習会当日に出欠を確認させていただきます。<b>全日程にご出席</b>の方は、当研究所で出欠の登録が済みましたら、<b>受講者マイページからCPDS受講証明書をダウンロード</b>いただけます。<br><br>
+ユニットの登録は、その受講証明書をお手元にご用意のうえ、ご自身で全国土木施工管理技士会連合会のホームページから申請してください。<br><br>
+申請の期限は、受講日（複数日の講習は最終日）から<b>1年以内</b>です。`,
+  note:'証明書のプログラム番号で申請すると優先審査になる。当研究所が代行申請することはない。',
+  subject:'【地域開発研究所】CPDSのユニット登録について（土木受検講習会・会場コース）',
+  mail:`${OPEN}
+
+{course}のCPDS登録について、ご案内いたします。
+
+当研究所の土木受検講習会（会場コース）は、全国土木施工管理技士会連合会（JCM）の認定を受けたCPDS認定講習です。
+
+■登録までの流れ
+1．講習会当日に出欠を確認いたします。
+2．全日程にご出席の方は、当研究所で出欠の登録が完了した後、受講者マイページからCPDS受講証明書をダウンロードいただけます。
+3．受講証明書をお手元にご用意のうえ、JCMのホームページからご自身でユニット登録（学習履歴）の申請を行ってください。
+　https://www.ejcm.or.jp/
+
+■ご注意
+・受講証明書は、全日程にご出席の方のみ発行されます。
+・学習履歴の申請は、受講日（複数日の講習は最終日）から1年以内です。
+
+${CLOSE}`
+},
+{
+  id:'nodl', cat:'土木会場', color:'orange',
+  q:'【土木・会場】マイページに受講証明書が出てこない',
+  tel:`ご不便をおかけして申し訳ございません。お調べいたしますので、<b>お名前、ご受講の講習会名・会場・日程</b>をお聞かせいただけますでしょうか。<br><br>
+受講証明書は、全日程にご出席の方について、当研究所で出欠の登録が完了してから表示されます。登録状況を確認のうえ、改めてご連絡いたします。`,
+  note:'聞き取り → 出欠記録と出欠登録の処理状況を確認 → 折り返し。部分出席だった場合は「遅刻・早退」のQ&Aへ。',
+  subject:'【地域開発研究所】CPDS受講証明書の表示について',
+  mail:`${OPEN}
+
+受講者マイページにCPDS受講証明書が表示されないとのこと、ご不便をおかけし申し訳ございません。
+
+受講証明書は、全日程にご出席の方について、当研究所で出欠の登録が完了した後に表示されます。
+お調べいたしますので、お手数ですが以下をご返信ください。
+
+・お名前（ふりがな）
+・ご受講の講習会名・会場
+・ご受講日
+
+確認のうえ、改めてご連絡いたします。
+
+${CLOSE}`
+},
+{
+  id:'unit', cat:'土木会場', color:'blue',
+  q:'【土木・会場】何ユニットもらえますか？',
+  tel:`受講時間1時間につき1ユニットで、講習会ごとのユニット数は次のとおりです。<br>
+<table><tr><th>講習会</th><th>ユニット</th></tr>
+<tr><td>1級 第一次検定</td><td>21</td></tr><tr><td>1級 第二次検定</td><td>14</td></tr>
+<tr><td>2級 第一次・第二次検定</td><td>21</td></tr><tr><td>2級 第一次検定</td><td>14</td></tr><tr><td>2級 第二次検定</td><td>7</td></tr></table>
+なお、時間割の変更に伴い、ユニット数が変わる場合がございます。`,
+  note:'表は令和8年度の値。年度ごと・時間割変更時に更新すること。',
+  subject:'【地域開発研究所】CPDSのユニット数について',
+  mail:`${OPEN}
+
+当研究所の土木受検講習会（会場コース）のCPDSユニット数は、以下のとおりです（受講時間1時間につき1ユニット）。
+
+・1級 第一次検定受検講習会　21ユニット
+・1級 第二次検定受検講習会　14ユニット
+・2級 第一次・第二次検定受検講習会　21ユニット
+・2級 第一次検定受検講習会　14ユニット
+・2級 第二次検定受検講習会　7ユニット
+
+※全日程にご出席の方が対象です。
+※時間割の変更に伴い、ユニット数が変わる場合がございます。
+
+${CLOSE}`
+},
+{
+  id:'partial', cat:'部分出席', color:'red',
+  q:'遅刻・早退・欠席日があった。CPDSはどうなる？',
+  tel:`<b>【2026年度の講習会】</b><br>
+遅刻・早退などで全日程にご出席でない場合、受講者マイページの受講証明書は発行されません。受講された時間分のユニットを申請されたい場合は、様式に受講された時間とユニット数をご記入のうえ、当研究所へお送りください。出席の記録と照らし合わせて証明いたします。<br><br>
+<b>【2027年度以降の講習会】</b><br>
+当研究所のCPDS受講証明は、全日程にご出席の方のみとしております。一部のご出席の場合は、受講証明書を発行いたしかねますので、ご了承ください。`,
+  note:'2027年度から部分受講は一切認めない方針（現担当者より）。JCMのルール上は遅刻・早退も別申請で扱えるため、「当研究所の運用として」と伝える。2026年度の様式の送り先・返信封筒の要否は現担当者に確認。',
+  subject:'【地域開発研究所】一部のご出席の場合のCPDS受講証明について',
+  mail:`${OPEN}
+
+{course}を一部のみご受講された場合のCPDS受講証明について、ご案内いたします。
+
+当研究所のCPDS受講証明書は、全日程にご出席の方のみ、受講者マイページから発行しております。
+遅刻・早退・欠席日があった場合、マイページからの受講証明書は発行されません。
+
+【2026年度の講習会をご受講の方】
+受講された時間分のユニットを申請されたい場合は、様式に受講された時間とユニット数をご記入のうえ、当研究所へお送りください。出席の記録と照らし合わせて証明いたします。
+
+【2027年度以降の講習会をご受講の方】
+一部のみのご出席の場合、CPDS受講証明書は発行いたしかねます。あらかじめご了承ください。
+
+${CLOSE}`
+},
+{
+  id:'web', cat:'Web講習', color:'red',
+  q:'Web講習会もCPDSの対象になりますか？',
+  tel:`当研究所のWeb講習会は、CPDSの<b>認定講習ではございません</b>。<br><br>
+ただし、CPDSの「認定外」の学習として、ご受講された方ご自身で全国土木施工管理技士会連合会へ学習履歴を申請いただける場合がございます。対象になるかどうかは連合会の審査によりますので、詳しくは連合会へお問い合わせください。<br><br>
+会場コースの土木受検講習会は認定講習となっておりますので、あわせてご検討ください。`,
+  note:'理由を聞かれても内部事情（撮影・編集で時間が確定しない）は説明しない。認定外申請に必要な証明書類（視聴証明など）を当研究所が出せるかは要確認。',
+  subject:'【地域開発研究所】Web講習会のCPDSについて',
+  mail:`${OPEN}
+
+当研究所のWeb講習会のCPDSについて、ご案内いたします。
+
+当研究所のWeb講習会は、CPDSの認定講習ではございません。
+ただし、CPDSの「認定外」の学習として、ご受講された方ご自身で全国土木施工管理技士会連合会（JCM）へ学習履歴を申請いただける場合がございます。
+対象となるかどうかはJCMの審査によりますので、詳しくはJCMへお問い合わせください。
+https://www.ejcm.or.jp/
+
+なお、土木受検講習会の会場コースは、CPDS認定講習となっております。
+
+${CLOSE}`
+},
+{
+  id:'other', cat:'土木以外', color:'orange',
+  q:'【建築・管・電気・電気通信】CPDSの受講証明はもらえますか？',
+  tel:`建築・管工事・電気工事・電気通信工事の講習会は、CPDSの認定講習ではございませんが、連合会の「様式1」で受講の証明をいたします。<br><br>
+様式1は全国土木施工管理技士会連合会のホームページからダウンロードできます（ログインは不要です）。講習名・日時などを省略せずにご記入のうえ、<b>返送先を書いて切手を貼った返信用封筒</b>を同封して、当研究所へご郵送ください。<br><br>
+書類が届いてから<b>約2週間</b>でご返送いたします。`,
+  note:'当日の出席確認をもって出席の証明とする。記載に誤りがあれば当研究所で訂正する場合あり。複数枚のときは切手不足に注意。送付先住所はメール送信前に必ず記入。',
+  subject:'【地域開発研究所】CPDS受講証明（様式1）のお手続きについて',
+  mail:`${OPEN}
+
+建築・管工事・電気工事・電気通信工事の受検講習会のCPDS受講証明について、ご案内いたします。
+
+これらの講習会はCPDSの認定講習ではございませんが、全国土木施工管理技士会連合会（JCM）の「様式1」にて受講の証明をいたします。
+
+■お手続き
+1．JCMのホームページから「様式1」をダウンロードしてください（ログイン不要）。
+　https://www.ejcm.or.jp/
+2．講習名・講習日・時間などを省略せずにご記入ください。
+3．返送先をご記入のうえ切手を貼った返信用封筒を同封し、下記までご郵送ください。
+
+■送付先
+[郵送先住所]
+一般財団法人 地域開発研究所　推進部推進課　CPDS担当 宛
+
+■ご注意
+・書類到着後、約2週間でご返送いたします。余裕をもってお送りください。
+・講習会当日の出席確認をもって、出席の証明とさせていただきます。
+・証明書が複数になる場合は、郵便料金が不足しないようご注意ください。
+・JCMへの学習履歴の申請は、受講日から1年以内です。
+
+${CLOSE}`
+},
+{
+  id:'join', cat:'基本', color:'blue',
+  q:'CPDSに加入するには？土木施工管理技士でなくても入れる？',
+  tel:`CPDSは、土木施工管理技士会の会員でなくても加入いただけます。個人でも会社でも加入が可能です。<br><br>
+技士会の会員には会員料金が適用されます。技士会への入会は、各都道府県の技士会でのお手続きとなります。<br><br>
+加入のお手続きは、全国土木施工管理技士会連合会のホームページをご覧ください。`,
+  note:'加入方法・料金の詳細はJCMへ案内する。',
+  subject:'【地域開発研究所】CPDSへの加入について',
+  mail:`${OPEN}
+
+CPDSへのご加入についてご案内いたします。
+
+CPDSは、土木施工管理技士会の会員でなくてもご加入いただけます（個人・会社とも可）。
+技士会の会員には会員料金が適用されます。技士会への入会は、各都道府県の技士会でのお手続きとなります。
+
+加入のお手続きや料金は、全国土木施工管理技士会連合会（JCM）のホームページでご確認ください。
+https://www.ejcm.or.jp/
+
+${CLOSE}`
+},
+{
+  id:'deadline', cat:'基本', color:'blue',
+  q:'ユニットの申請はいつまでにすればいい？',
+  tel:`学習履歴（ユニット）の申請は、<b>受講日から1年以内</b>です。複数日にわたる講習会の場合は、<b>最終日から1年以内</b>となります。期間を過ぎると申請できませんので、お早めにお手続きください。`,
+  note:'ガイドライン（2026年度版）の記載。',
+  subject:'【地域開発研究所】CPDSの申請期限について',
+  mail:`${OPEN}
+
+CPDSの学習履歴（ユニット登録）の申請期限についてご案内いたします。
+
+申請期間は、受講日から1年以内です。
+複数日にわたる講習会の場合は、最終日から1年以内となります。
+期間を過ぎると申請できなくなりますので、お早めにお手続きください。
+
+${CLOSE}`
+},
+];
+
+// ===================================================================== 共通
+const $ = (id) => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { toast('⚠️ このブラウザでは保存できません'); return false; } },
+};
+let toastTimer;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2600); }
+function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(() => toast('📋 コピーしました'));
+  const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast('📋 コピーしました'); } catch (e) { toast('⚠️ コピーできませんでした'); }
+  ta.remove();
+}
+
+// タブ
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+function showTab(name) {
+  document.querySelectorAll('.content').forEach(el => el.classList.toggle('active', el.id === 'tab-' + name));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.toggle('active', el.dataset.tab === name));
+  store.set('cpdsAssist.tab', name);
+}
+// 静的なQ&Aカード（助成金タブ）の開閉
+document.addEventListener('click', e => { const q = e.target.closest('.qa-q'); if (q) q.closest('.qa-card').classList.toggle('open'); });
+
+// ===================================================================== 問合せ対応
+const CATS = ['すべて', ...new Set(FAQ.map(f => f.cat))];
+let curCat = 'すべて';
+
+function fillMail(f) {
+  const name = $('to-name').value.trim();
+  const course = $('to-course').value.trim();
+  const sub = (s) => s.replace(/\{name\}/g, name ? name + ' 様\n\n' : '').replace(/\{course\}/g, course || 'ご受講の講習会');
+  return { subject: sub(f.subject), body: sub(f.mail) };
+}
+function renderFaq() {
+  $('faq-cats').innerHTML = CATS.map(c => `<button class="chip ${c === curCat ? 'active' : ''}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+  const kw = $('faq-search').value.trim().toLowerCase();
+  const openIds = new Set([...document.querySelectorAll('#faq-list .qa-card.open')].map(el => el.dataset.id));
+  const list = FAQ.filter(f => (curCat === 'すべて' || f.cat === curCat) &&
+    (!kw || (f.q + f.tel + f.mail + (f.note || '')).toLowerCase().includes(kw)));
+  $('faq-list').innerHTML = list.length ? list.map(f => {
+    const m = fillMail(f);
+    const bg = { green:'green-bg', orange:'orange-bg', red:'red-bg' }[f.color] || '';
+    return `<div class="qa-card ${f.color} ${openIds.has(f.id) ? 'open' : ''}" data-id="${f.id}">
+      <div class="qa-q"><span class="qa-badge">${esc(f.cat)}</span><span class="qa-q-text">${esc(f.q)}</span><span class="qa-arrow">▶</span></div>
+      <div class="qa-a">
+        <div class="script-label">📞 電話トークスクリプト</div>
+        <div class="script-block ${bg}">${f.tel}</div>
+        ${f.note ? `<div class="note">${esc(f.note)}</div>` : ''}
+        <div class="script-label">✉️ メール返信文</div>
+        <div class="mail-subject">件名：${esc(m.subject)}</div>
+        <div class="mail-preview">${esc(m.body)}</div>
+        <div class="btn-row">
+          <button class="btn" data-act="mailto" data-id="${f.id}">📨 メーラーで開く</button>
+          <button class="btn sub" data-act="copy" data-id="${f.id}">📋 本文をコピー</button>
+          <button class="btn sub" data-act="copysub" data-id="${f.id}">件名をコピー</button>
+          <button class="btn sub" data-act="log" data-id="${f.id}">📝 この内容で記録</button>
+        </div>
+      </div></div>`;
+  }).join('') : '<div class="empty">該当するQ&Aがありません</div>';
+}
+$('faq-cats').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { curCat = b.dataset.cat; renderFaq(); } });
+$('faq-search').addEventListener('input', renderFaq);
+['to-name', 'to-course'].forEach(id => $(id).addEventListener('input', renderFaq));
+$('faq-list').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const f = FAQ.find(x => x.id === b.dataset.id); const m = fillMail(f);
+  if (b.dataset.act === 'copy') copyText(m.body);
+  if (b.dataset.act === 'copysub') copyText(m.subject);
+  if (b.dataset.act === 'mailto') {
+    const to = $('to-email').value.trim();
+    if (!to) { toast('⚠️ 返信先メールアドレスを入力してください'); $('to-email').focus(); return; }
+    if (m.body.includes('[郵送先住所]')) toast('⚠️ 送信前に [郵送先住所] を書き換えてください');
+    location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(m.subject)}&body=${encodeURIComponent(m.body)}`;
+  }
+  if (b.dataset.act === 'log') {
+    $('lg-cat').value = f.cat; $('lg-name').value = $('to-name').value; $('lg-contact').value = $('to-email').value;
+    $('lg-course').value = $('to-course').value; $('lg-q').value = f.q; $('lg-a').value = '「' + f.q + '」のスクリプトで案内';
+    showTab('log'); $('lg-q').focus();
+  }
+});
+
+// ===================================================================== 対応記録
+const LOG_KEY = 'cpdsAssist.log';
+const STATUSES = ['完了', '折返し待ち', '担当確認中'];
+const ST_CLASS = { '完了':'st-done', '折返し待ち':'st-wait', '担当確認中':'st-check' };
+$('lg-cat').innerHTML = [...new Set(FAQ.map(f => f.cat)), '助成金', 'その他'].map(c => `<option>${esc(c)}</option>`).join('');
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+$('lg-date').value = today();
+const LF = ['date','route','cat','status','name','contact','course','q','a','staff'];
+function clearForm() { LF.forEach(k => { const el = $('lg-' + k); if (el.tagName !== 'SELECT') el.value = ''; }); $('lg-date').value = today(); $('lg-status').value = '完了'; }
+$('lg-clear').addEventListener('click', clearForm);
+$('lg-save').addEventListener('click', () => {
+  const rec = { id: Date.now() }; LF.forEach(k => rec[k] = $('lg-' + k).value.trim());
+  if (!rec.q) { toast('⚠️ 問合せ内容を入力してください'); return; }
+  const logs = store.get(LOG_KEY, []); logs.unshift(rec);
+  if (store.set(LOG_KEY, logs)) { toast('✅ 記録しました'); clearForm(); renderLog(); }
+});
+function renderLog() {
+  const logs = store.get(LOG_KEY, []);
+  const fs = $('lg-filter').value, kw = $('lg-search').value.trim().toLowerCase();
+  const rows = logs.filter(r => (!fs || r.status === fs) && (!kw || LF.map(k => r[k]).join(' ').toLowerCase().includes(kw)));
+  const wait = logs.filter(r => r.status !== '完了').length;
+  $('lg-count').textContent = `${rows.length}件表示 ／ 全${logs.length}件（未完了 ${wait}件）`;
+  $('lg-table').innerHTML = `<tr><th>受付日</th><th>経路</th><th>区分</th><th>状態</th><th>お名前・連絡先</th><th>講習会</th><th>問合せ内容</th><th>対応内容</th><th>対応者</th><th></th></tr>` +
+    (rows.length ? rows.map(r => `<tr>
+      <td style="white-space:nowrap">${esc(r.date)}</td><td>${esc(r.route)}</td><td>${esc(r.cat)}</td>
+      <td><span class="status ${ST_CLASS[r.status] || ''}" data-st="${r.id}" title="クリックで切替">${esc(r.status)}</span></td>
+      <td>${esc(r.name)}<br><span style="color:var(--muted)">${esc(r.contact)}</span></td><td>${esc(r.course)}</td>
+      <td>${esc(r.q).replace(/\n/g,'<br>')}</td><td>${esc(r.a).replace(/\n/g,'<br>')}</td><td>${esc(r.staff)}</td>
+      <td><button class="btn sub" data-del="${r.id}" title="削除">✕</button></td></tr>`).join('')
+    : `<tr><td colspan="10" class="empty">記録はまだありません</td></tr>`);
+}
+$('lg-table').addEventListener('click', e => {
+  const logs = store.get(LOG_KEY, []);
+  const st = e.target.closest('[data-st]'), del = e.target.closest('[data-del]');
+  if (st) { const r = logs.find(x => x.id == st.dataset.st); r.status = STATUSES[(STATUSES.indexOf(r.status) + 1) % STATUSES.length]; store.set(LOG_KEY, logs); renderLog(); }
+  if (del && confirmDelete()) { store.set(LOG_KEY, logs.filter(x => x.id != del.dataset.del)); renderLog(); toast('削除しました'); }
+});
+// confirm() のダイアログを使わず、2回押しで削除
+let delArmed = 0;
+function confirmDelete() { const now = Date.now(); if (now - delArmed < 2500) { delArmed = 0; return true; } delArmed = now; toast('もう一度 ✕ を押すと削除します'); return false; }
+$('lg-filter').addEventListener('change', renderLog);
+$('lg-search').addEventListener('input', renderLog);
+$('lg-csv').addEventListener('click', () => {
+  const logs = store.get(LOG_KEY, []);
+  const head = ['受付日','経路','区分','状態','お名前','連絡先','講習会','問合せ内容','対応内容','対応者'];
+  const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const csv = '﻿' + [head, ...logs.map(r => LF.map(k => r[k]))].map(r => r.map(q).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = `CPDS問合せ記録_${today()}.csv`; a.click(); URL.revokeObjectURL(a.href);
+});
+
+// ===================================================================== 年間手続き
+const CHECK = [
+  ['11月', [
+    ['HP・案内書の表記を修正する', '「WebコースはCPDS対象外」の注釈を見直し／「時間割の変更に伴い、ユニット数に変更が生じる場合がございます」を追記'],
+    ['マイページの受講証明書の改修状況をシステム課に確認する', '「CPDS認定講習」の文言・ユニット数の記載・全日出席者のみ発行'],
+    ['派遣者の発言要領にCPDSの2点を入れる', ''],
+    ['決裁の前にJCMへ確認する', '適用される単価（一般／公益法人、複数日まとめ）・マイページ交付の可否・新しい受講証明書ひな型'],
+  ]],
+  ['12月中旬〜下旬', [
+    ['会場数・ユニット数・申請金額の一覧表を作る', '改定後の単価で（下の試算を使う）'],
+    ['決裁をとる', '一覧表を添付'],
+    ['伺書を作る', '仮払い・次年度経費。振込は「単独」で依頼し、振込後に明細PDFをもらう'],
+    ['ID更新（更新年のみ）', '次回の期限は2027年12月20日。有効期限の半年前から申請できる'],
+    ['申請用案内書PDFを3種類作る', '1級第一次／1級第二次／2級。各2MB以内。表紙・プログラム・会場日程'],
+  ]],
+  ['1月初旬', [
+    ['一括送金を申請する', '残高の上限は20万円。超える場合は2日以上に分ける'],
+    ['総務に送金を依頼し、送金票（PDF）を登録する', '認定通知が来て「承認済」になれば残高に反映'],
+    ['学習プログラムを申請する（全会場分）', '丸数字は使わない（「(1)」に置き換え）'],
+    ['確認メールの件数と申請一覧を照合する', '誤りは受付通知メールの備考欄に訂正を書いて技士会へFAX（03-3262-7424）'],
+    ['認定通知と受付番号を照合し、受講証明書の原紙を保存する', '『CPDS受講証明書原紙』フォルダ'],
+    ['領収書をダウンロードして総務へ送る', '発行日から1年を過ぎると再発行できない'],
+    ['プログラム番号をダッシュボードに入力し、ダブルチェックする', ''],
+  ]],
+  ['開催期〜通年', [
+    ['変更が出たらJCMに連絡し、マイページ・HPで案内する', ''],
+    ['参加者名簿を開催日から1年間保管する', ''],
+  ]],
+];
+const CK_FLAT = CHECK.flatMap(([g, items]) => items.map((it, i) => g + '#' + i));
+const yearNow = new Date().getMonth() >= 9 ? new Date().getFullYear() + 1 : new Date().getFullYear();
+$('ck-year').innerHTML = [yearNow - 1, yearNow, yearNow + 1].map(y => `<option value="${y}" ${y === yearNow ? 'selected' : ''}>${y}年度 申請分（令和${y - 2018}年度）</option>`).join('');
+function ckKey() { return 'cpdsAssist.check.' + $('ck-year').value; }
+function renderCheck() {
+  const done = store.get(ckKey(), {});
+  $('ck-list').innerHTML = CHECK.map(([g, items]) => `<h4>${esc(g)}</h4>` + items.map(([t, s], i) => {
+    const k = g + '#' + i;
+    return `<label class="check-item ${done[k] ? 'done' : ''}"><input type="checkbox" data-k="${esc(k)}" ${done[k] ? 'checked' : ''}><span>${esc(t)}${s ? `<small>${esc(s)}</small>` : ''}</span></label>`;
+  }).join('')).join('');
+  const n = CK_FLAT.filter(k => done[k]).length;
+  $('ck-bar').style.width = (n / CK_FLAT.length * 100) + '%';
+  $('ck-rate').textContent = `${n} / ${CK_FLAT.length} 完了`;
+}
+$('ck-list').addEventListener('change', e => { const k = e.target.dataset.k; if (!k) return; const d = store.get(ckKey(), {}); d[k] = e.target.checked; store.set(ckKey(), d); renderCheck(); });
+$('ck-year').addEventListener('change', renderCheck);
+$('ck-reset').addEventListener('click', () => { store.set(ckKey(), {}); renderCheck(); toast('チェックを外しました'); });
+
+function calcFee() {
+  const unit = +$('fee-unit').value, n = Math.max(0, +$('fee-count').value || 0), renew = $('fee-renew').checked ? 5720 : 0;
+  const total = unit * n + renew;
+  $('fee-total').innerHTML = `${total.toLocaleString()}円 <span style="font-size:13px; color:var(--muted); font-weight:400;">（${unit.toLocaleString()}円 × ${n}件${renew ? ' ＋ ID更新 5,720円' : ''}）</span>` +
+    (total > 200000 ? `<div style="font-size:12px; color:var(--red); font-weight:700;">残高上限20万円を超えるため、一括送金を2日以上に分けてください</div>` : '');
+}
+['fee-unit', 'fee-count', 'fee-renew'].forEach(id => $(id).addEventListener('input', calcFee));
+
+// ===================================================================== 起動
+renderFaq(); renderLog(); renderCheck(); calcFee();
+showTab(store.get('cpdsAssist.tab', 'faq'));
+</script>
+</body>
+</html>
